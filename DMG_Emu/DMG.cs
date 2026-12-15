@@ -18,6 +18,9 @@ public class DMG
     [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint ms);
     [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint ms);
 
+    public bool Paused { get; private set; }
+    public void TogglePause() => Paused = !Paused;
+
     public DMG(MMU mmu, string romPath)
     {
         _mmu = mmu;
@@ -61,18 +64,22 @@ public class DMG
 
         while (_renderer.HandleEvents(_joypad, _romPath, this))
         {
-            while (!_ppu.FrameReady)
+            if (!Paused)
             {
-                int leftover = _cpu.ExecuteInstruction();
+                while (!_ppu.FrameReady)
+                {
+                    int leftover = _cpu.ExecuteInstruction();
 
-                if (leftover > 0)
-                    TickCycles(leftover);
+                    if (leftover > 0)
+                        TickCycles(leftover);
 
-                HandleInterrupts();
+                    HandleInterrupts();
+                }
+
+                _ppu.ClearFrameReady();
             }
 
             _renderer.Render(_ppu.Framebuffer);
-            _ppu.ClearFrameReady();
 
             long curr = Stopwatch.GetTimestamp();
             if (curr - next > 5 * frameTicks)
@@ -92,7 +99,7 @@ public class DMG
             }
 
             // Test
-            frames++;
+            if (!Paused) frames++;
             long now = Stopwatch.GetTimestamp();
             if (now - lastReport >= Stopwatch.Frequency)
             {

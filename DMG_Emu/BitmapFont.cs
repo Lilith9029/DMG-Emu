@@ -10,7 +10,7 @@ public class BitmapFont : IDisposable
     public int CharW => _charW;
     public int CharH => _charH;
 
-    public int SpaceWidth { get; set; } = 1;
+    public int SpaceWidth { get; set; } = 2;
     public int LetterSpacing { get; set; } = 1;
 
     public BitmapFont(IntPtr renderer, string path, int charW, int charH, int cols, char startChar = ' ')

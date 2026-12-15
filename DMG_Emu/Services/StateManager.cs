@@ -2,6 +2,12 @@
 {
     private const uint MagicNumber = 0x316C314C;
     private const ushort Version = 2;
+    public static string GetPath(string romPath, int slot) {
+        return Path.Combine(
+        Path.GetDirectoryName(romPath) ?? "",
+        $"{Path.GetFileNameWithoutExtension(romPath)}.ss{slot}");
+    }
+
 
     public static bool SaveState(string romPath, DMG dmg, int slot = 1)
     {

@@ -1,8 +1,11 @@
 ﻿using SDL2;
+using System.Reflection.Emit;
 
 public sealed class MenuItem
 {
     public string Label = "";
+    public Func<string>? LabelFunc;
+    public string Text => LabelFunc?.Invoke() ?? Label;
     public string? Shortcut;
     public Action? OnClick;
     public List<MenuItem>? Children;
@@ -134,7 +137,7 @@ public sealed class MenuBar
         foreach (var it in items)
         {
             if (it.Separator) continue;
-            int line = _font.MeasureString(it.Label, _scale).Width;
+            int line = _font.MeasureString(it.Text, _scale).Width;
             if (!string.IsNullOrEmpty(it.Shortcut))
                 line += ShortcutGap + _font.MeasureString(it.Shortcut!, _scale).Width;
             if (line > w) w = line;
@@ -283,7 +286,7 @@ public sealed class MenuBar
                 Fill(renderer, rc.x, rc.y, rc.w, rc.h, Highlight);
 
             int ty = rc.y + (rc.h - _textH) / 2;
-            _font.DrawString(renderer, Tops[i].Label, rc.x + BarPadX, ty,
+            _font.DrawString(renderer, Tops[i].Text, rc.x + BarPadX, ty,
                 TextNormal.r, TextNormal.g, TextNormal.b, _scale);
         }
     }
@@ -329,7 +332,7 @@ public sealed class MenuBar
                 Fill(r, p.x + 6, y + (h - s) / 2, s, s, col);
             }
 
-            _font.DrawString(r, it.Label, p.x + TextPadL, ty, col.r, col.g, col.b, _scale);
+            _font.DrawString(r, it.Text, p.x + TextPadL, ty, col.r, col.g, col.b, _scale);
 
             if (!string.IsNullOrEmpty(it.Shortcut))
             {

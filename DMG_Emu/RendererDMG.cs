@@ -9,7 +9,7 @@ public class RendererDMG
     private IntPtr _controller = IntPtr.Zero;
 
     // UI
-    private const int Border = 0;
+    private const int Border = 6;
     private const int DockHeight = 24;
     private const int HoverZone = 10;
     private const uint HideDelayMs = 400;
@@ -41,6 +41,8 @@ public class RendererDMG
 
     public string? DroppedRom { get; private set;  }
 
+    private const int SlotCount = 10;
+
     public RendererDMG()
     {
         int winW = ScreenWidth * Scale + Border * 2;
@@ -50,7 +52,8 @@ public class RendererDMG
 
         _window = SDL.SDL_CreateWindow("DMG Emulator",
             SDL.SDL_WINDOWPOS_CENTERED, SDL.SDL_WINDOWPOS_CENTERED, winW, winH,
-            SDL.SDL_WindowFlags.SDL_WINDOW_SHOWN | SDL.SDL_WindowFlags.SDL_WINDOW_RESIZABLE);
+            SDL.SDL_WindowFlags.SDL_WINDOW_SHOWN
+            | SDL.SDL_WindowFlags.SDL_WINDOW_RESIZABLE);
         SDL.SDL_SetWindowMinimumSize(_window,
             ScreenWidth + Border * 2,
             ScreenHeight + DockHeight + Border);
@@ -206,20 +209,14 @@ public class RendererDMG
 
         _menu.Tops.Add(new MenuItem { Label = "EMULATION",Children = new()
         {
-            new MenuItem { Label = "PAUSE", Shortcut = "F4", OnClick = () => Console.WriteLine("Pause") },
+            new MenuItem { Label = "PAUSE", Shortcut = "F4", IsChecked = () => _dmg?.Paused ?? false, OnClick = () => _dmg?.TogglePause() },
             new MenuItem { Label = "STOP", Shortcut = "F5", OnClick = () => Console.WriteLine("Stop") },
             new MenuItem { Label = "RESTART", Shortcut = "F6", OnClick = () => RestartRom() },
             MenuItem.Sep(),
-            new MenuItem { Label = "LOAD STATE", Children = new()
-            {
-                new MenuItem { Label = "STATE 1", Shortcut = "F3", OnClick = () => LoadSlot(1) },
-                new MenuItem { Label = "STATE 2", Shortcut = "SHIFT+F3", OnClick = () => LoadSlot(2) },
-            }},
-            new MenuItem { Label = "SAVE STATE", Children = new()
-            {
-                new MenuItem { Label = "STATE 1", Shortcut = "F2", OnClick = () => SaveSlot(1) },
-                new MenuItem { Label = "STATE 2", Shortcut = "SHIFT+F2", OnClick = () => SaveSlot(2) },
-            }},
+            new MenuItem { Label = "LOAD STATE", Children =
+                Enumerable.Range(1, SlotCount).Select(i => StateItem(false, i)).ToList() },
+            new MenuItem { Label = "SAVE STATE", Children =
+                Enumerable.Range(1, SlotCount).Select(i => StateItem(true, i)).ToList() },
             MenuItem.Sep(),
             new MenuItem { Label = "CONFIGURE...", Shortcut = "CTRL+,", OnClick = () => Console.WriteLine("Configure") },
         }});
@@ -484,6 +481,42 @@ public class RendererDMG
         _quitRequested = true;
     }
 
+    private string SlotLabel(int slot)
+    {
+        if (_romPath == "") 
+            return $"STATE {slot}";
+        string path = StateManager.GetPath(_romPath, slot);
+        if (!File.Exists(path))
+            return $"STATE {slot} (EMPTY)";
+
+        DateTime t = File.GetLastWriteTime(path);
+        return $"STATE {slot} ({t:yy-MM-dd |HH:mm:ss})";
+    }
+
+    private static string? SlotShortcut(bool save, int slot)
+    {
+        string key = save ? "F2" : "F3";
+        return slot switch
+        {
+            1 => key,
+            2 => $"SHIFT+{key}",
+            _ => null
+        };
+    }
+
+    private MenuItem StateItem(bool save, int slot) => new MenuItem
+    {
+        Label = $"STATE {slot}",
+        LabelFunc = () => SlotLabel(slot),
+        Shortcut = SlotShortcut(save, slot),
+        OnClick = () => { if (save) SaveSlot(slot); else LoadSlot(slot); }
+    };
+
     private void SaveSlot(int slot) { if (_dmg != null) StateManager.SaveState(_romPath, _dmg, slot); }
-    private void LoadSlot(int slot) { if (_dmg != null) StateManager.LoadState(_romPath, _dmg, slot); }
+    private void LoadSlot(int slot)
+    {
+        if (_dmg == null || _romPath == "") return;
+        if (!File.Exists(StateManager.GetPath(_romPath, slot))) return;
+        if (_dmg != null) StateManager.LoadState(_romPath, _dmg, slot);
+    }
 }

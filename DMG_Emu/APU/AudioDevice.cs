@@ -1,13 +1,21 @@
+using System.Runtime.InteropServices;
 using SDL2;
 
 public class AudioDevice
 {
+    [DllImport("SDL2", EntryPoint = "SDL_OpenAudioDevice", CallingConvention = CallingConvention.Cdecl)]
+    private static extern uint OpenAudioDeviceNative(
+        IntPtr device,
+        int iscapture,
+        ref SDL.SDL_AudioSpec desired,
+        out SDL.SDL_AudioSpec obtained,
+        int allowed_changes);
+
     private uint _deviceId;
     public const int SampleRate = 44100;
 
     public AudioDevice()
     {
-
         if (SDL.SDL_InitSubSystem(SDL.SDL_INIT_AUDIO) < 0)
         {
             Console.WriteLine($"Failed to initialize SDL audio: {SDL.SDL_GetError()}");
@@ -23,8 +31,7 @@ public class AudioDevice
             callback = null,
         };
 
-        string deviceName = SDL.SDL_GetNumAudioDevices(0) > 0 ? SDL.SDL_GetAudioDeviceName(0, 0) : "";
-        _deviceId = SDL.SDL_OpenAudioDevice(deviceName, 0, ref desired, out SDL.SDL_AudioSpec obtained, 0);
+        _deviceId = OpenAudioDeviceNative(IntPtr.Zero, 0, ref desired, out SDL.SDL_AudioSpec obtained, 0);
 
         if (_deviceId == 0)
         {
