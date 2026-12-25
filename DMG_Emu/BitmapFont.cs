@@ -1,4 +1,4 @@
-﻿using SDL2;
+using SDL2;
 using StbImageSharp;
 
 public class BitmapFont : IDisposable
@@ -38,9 +38,10 @@ public class BitmapFont : IDisposable
         SDL.SDL_SetTextureBlendMode(_texture, SDL.SDL_BlendMode.SDL_BLENDMODE_BLEND);
     }
 
-    public void DrawString(IntPtr renderer, string text, int x, int y, byte r, byte g, byte b, int scale = 1)
+    public void DrawString(IntPtr renderer, string text, int x, int y, byte r, byte g, byte b, int scale = 1, byte alpha = 255)
     {
         SDL.SDL_SetTextureColorMod(_texture, r, g, b);
+        SDL.SDL_SetTextureAlphaMod(_texture, alpha);
 
         foreach (char c in text)
         {

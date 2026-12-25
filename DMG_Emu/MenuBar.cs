@@ -1,5 +1,4 @@
-﻿using SDL2;
-using System.Reflection.Emit;
+using SDL2;
 
 public sealed class MenuItem
 {
@@ -35,6 +34,7 @@ public sealed class MenuBar
     private const int ShortcutGap = 20;
     private const int MinPanelW = 110;
     private const int SepH = 7;
+    private const float HoverFadeMs = 110f;
 
     private readonly BitmapFont _font;
     private readonly int _scale;
@@ -42,7 +42,8 @@ public sealed class MenuBar
     private readonly int _itemH;
 
     public List<MenuItem> Tops { get; } = new();
-    public int BarStartX { get; set; } = 8;
+    public int BarStartX { get; set; } = 0;
+    public int BarEndX => _topRects.Length == 0 ? BarStartX : _topRects[^1].x + _topRects[^1].w;
 
     private int _hoverTop = -1;
     private int _openTop = -1;
@@ -51,6 +52,7 @@ public sealed class MenuBar
 
     private int _dockY, _dockH, _winW, _winH;
     private SDL.SDL_Rect[] _topRects = Array.Empty<SDL.SDL_Rect>();
+    private float[] _topHoverAnim = Array.Empty<float>();
     private SDL.SDL_Rect _l1, _l2;
 
     public bool IsOpen => _openTop >= 0;
@@ -70,13 +72,35 @@ public sealed class MenuBar
         _hoverL1 = _hoverL2 = -1;
     }
 
-    public void Update(int dockY, int dockH, int winW, int winH)
+    public void ClearHover()
+    {
+        _hoverTop = -1;
+        _hoverL1 = -1;
+        _hoverL2 = -1;
+    }
+
+    public void Update(int dockY, int dockH, int winW, int winH, float dtMs = 0f)
     {
         _dockY = dockY;
         _dockH = dockH;
         _winW = winW;
         _winH = winH;
         Relayout();
+
+        if (_topHoverAnim.Length != Tops.Count)
+            _topHoverAnim = new float[Tops.Count];
+
+        if (dtMs > 0f)
+        {
+            float step = dtMs / HoverFadeMs;
+            for (int i = 0; i < Tops.Count; i++)
+            {
+                bool active = i == _openTop || (!IsOpen && i == _hoverTop);
+                _topHoverAnim[i] = active
+                    ? Math.Min(1f, _topHoverAnim[i] + step)
+                    : Math.Max(0f, _topHoverAnim[i] - step);
+            }
+        }
     }
 
     private List<MenuItem>? L1Items => _openTop >= 0 ? Tops[_openTop].Children : null;
@@ -270,24 +294,36 @@ public sealed class MenuBar
         it.OnClick?.Invoke();
     }
 
-    private static void Fill(IntPtr r, int x, int y, int w, int h, (byte r, byte g, byte b) c)
+    private static void Fill(IntPtr r, int x, int y, int w, int h, (byte r, byte g, byte b) c, byte alpha = 255)
     {
-        SDL.SDL_SetRenderDrawColor(r, c.r, c.g, c.b, 255);
+        SDL.SDL_SetRenderDrawColor(r, c.r, c.g, c.b, alpha);
         var rect = new SDL.SDL_Rect { x = x, y = y, w = w, h = h };
         SDL.SDL_RenderFillRect(r, ref rect);
     }
 
-    public void DrawBar(IntPtr renderer)
+    public void DrawBar(IntPtr renderer, byte alpha = 255)
     {
         for (int i = 0; i < Tops.Count; i++)
         {
             var rc = _topRects[i];
-            if (i == _openTop || (!IsOpen && i == _hoverTop))
+            float hoverT = i < _topHoverAnim.Length
+                ? _topHoverAnim[i] : ((i == _openTop || (!IsOpen && i == _hoverTop)) ? 1f : 0f);
+            if (hoverT > 0.001f)
+            {
+                byte hiAlpha = (byte)Math.Clamp((int)MathF.Round(alpha * hoverT), 0, 255);
+                Fill(renderer, rc.x, rc.y, rc.w, rc.h, Highlight, hiAlpha);
+            }
+            
+            int ty = rc.y + (rc.h - _textH) / 2;
+            _font.DrawString(renderer, Tops[i].Text, rc.x + BarPadX, ty,
+                TextNormal.r, TextNormal.g, TextNormal.b, _scale, alpha);
+
+            /*if (i == _openTop || (!IsOpen && i == _hoverTop))
                 Fill(renderer, rc.x, rc.y, rc.w, rc.h, Highlight);
 
             int ty = rc.y + (rc.h - _textH) / 2;
             _font.DrawString(renderer, Tops[i].Text, rc.x + BarPadX, ty,
-                TextNormal.r, TextNormal.g, TextNormal.b, _scale);
+                TextNormal.r, TextNormal.g, TextNormal.b, _scale);*/
         }
     }
 
